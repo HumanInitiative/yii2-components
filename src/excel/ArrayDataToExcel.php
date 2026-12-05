@@ -39,14 +39,15 @@ class ArrayDataToExcel extends Component
         $this->spreadsheet = new Spreadsheet();
 
         // Set properties
+        // PhpSpreadsheet >= 1.2x mewajibkan string; opsi default boleh null.
         $this->spreadsheet->getProperties()
-            ->setCreator($options['creator'])
-            ->setLastModifiedBy($options['lastModifiedBy'])
-            ->setTitle($options['title'])
-            ->setSubject($options['subject'])
-            ->setDescription($options['desc'])
-            ->setKeywords($options['keywords'])
-            ->setCategory($options['category']);
+            ->setCreator((string) $options['creator'])
+            ->setLastModifiedBy((string) $options['lastModifiedBy'])
+            ->setTitle((string) $options['title'])
+            ->setSubject((string) $options['subject'])
+            ->setDescription((string) $options['desc'])
+            ->setKeywords((string) $options['keywords'])
+            ->setCategory((string) $options['category']);
 
         // Select Worksheet
         $this->worksheet = $this->spreadsheet->getActiveSheet();

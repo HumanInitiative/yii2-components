@@ -7,7 +7,7 @@
         "php": ">= 7.2",
         "kartik-v/yii2-widget-select2": "v2.2.0",
         "creocoder/yii2-flysystem": "1.0.*",
-        "phpoffice/phpspreadsheet": "1.16.*"
+        "phpoffice/phpspreadsheet": "^1.30.9 || ^5.10"
     },
     "require-dev": {
         "squizlabs/php_codesniffer": "2.*",
