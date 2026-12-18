@@ -2,7 +2,7 @@
 
 namespace pkpudev\components\uploader;
 
-use creocoder\flysystem\Filesystem;
+use League\Flysystem\FilesystemOperator;
 use yii\base\Component;
 use yii\db\ActiveRecordInterface;
 use yii\web\ServerErrorHttpException;
@@ -19,7 +19,12 @@ class FileUploader extends Component
      */
     public $type;
     /**
-     * @var FileSystem
+     * Penyimpanan tujuan. Salah satu dari:
+     * - League\Flysystem\FilesystemOperator (flysystem 2/3);
+     * - objek dengan method getFilesystem() yang mengembalikan FilesystemOperator (mis. komponen Yii pembungkus);
+     * - komponen lama creocoder\flysystem\Filesystem (flysystem 1, memakai putStream()/has()).
+     *
+     * @var FilesystemOperator|object
      */
     public $fileSystem;
     /**
@@ -101,18 +106,50 @@ class FileUploader extends Component
         foreach ($this->files as $uploaded) {
             if ($uploaded->error != UPLOAD_ERR_OK) continue;
 
-            $stream = fopen($uploaded->tempName, 'r+');
+            $stream = fopen($uploaded->tempName, 'r');
             $filename = "{$prefix}_{$uploaded->name}";
             $fullpath = "{$this->targetDir}/{$filename}";
-            $result = $this->fileSystem->putStream($fullpath, $stream); //write or update
-            fclose($stream);
+            try {
+                $stored = $this->store($fullpath, $stream);
+            } finally {
+                if (is_resource($stream)) {
+                    fclose($stream);
+                }
+            }
 
-            if ($retval = $this->fileSystem->has($fullpath)) {
+            if ($retval = $stored) {
                 $retval = $fileModel->saveFile($uploaded, $filename, $this->targetDir, $this->type);
             } else {
                 throw new ServerErrorHttpException("Gagal menyimpan file", 500);
             }
         }
         return $retval;
+    }
+
+    /**
+     * Tulis (atau timpa) file lalu pastikan file itu ada.
+     *
+     * @param string $path
+     * @param resource $stream
+     * @return bool
+     */
+    protected function store($path, $stream)
+    {
+        $fs = $this->fileSystem;
+        if (!$fs instanceof FilesystemOperator && is_object($fs) && method_exists($fs, 'getFilesystem')) {
+            $fs = $fs->getFilesystem();
+        }
+
+        if ($fs instanceof FilesystemOperator) {
+            // flysystem 2/3: writeStream menimpa file yang ada dan melempar exception bila gagal
+            $fs->writeStream($path, $stream);
+
+            return $fs->fileExists($path);
+        }
+
+        // flysystem 1 (creocoder\flysystem\Filesystem): putStream = tulis atau perbarui
+        $fs->putStream($path, $stream);
+
+        return (bool) $fs->has($path);
     }
 }
